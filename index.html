@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>حكايتنا — لعبة الاتنين على موبايل واحد</title>
+  <meta name="description" content="حكايتنا: ١٨ لعبة للمتجوزين على موبايل واحد، بثلاث مستويات. تشتغل أوفلاين، ومفيش أي حاجة بتطلع من موبايلك." />
+  <meta name="theme-color" content="#14453f" />
+  <meta name="color-scheme" content="light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="حكايتنا" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/favicon-64.png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+
+    <!-- ============ ١) بوابة السن (تظهر أول مرة بس) ============ -->
+    <section id="screen-gate" class="screen">
+      <div class="hero">
+        <div class="logo-mark"><img src="icons/icon-192.png" alt="" width="76" height="76" /></div>
+        <div>
+          <p class="eyebrow">للمتجوزين فقط · +18</p>
+          <h1>حكايتنا</h1>
+          <p class="tag">
+            ١٨ لعبة ليكم انتوا الاتنين، على موبايل واحد. بتتسلّموه لبعض،
+            وكل واحد بيختار في سرّه، واللعبة هي اللي بتقرّبكم.
+          </p>
+        </div>
+
+        <div class="card">
+          <p class="muted" style="margin-bottom:12px">
+            🔒 مفيش حساب، مفيش إنترنت بعد أول تحميل، ومفيش أي حاجة بتتبعت لأي حد.
+            اختياراتكم في اللعبة مش بتتحفظ وبتتمسح أول ما تقفلوا الصفحة.
+          </p>
+          <label class="check" id="gate-check">
+            <input type="checkbox" id="gate-cb" />
+            <span>إحنا الاتنين فوق ١٨ سنة، ومتجوزين</span>
+          </label>
+        </div>
+
+        <button class="btn primary" id="gate-go" disabled>يلا نبدأ</button>
+        <p class="foot">لعبة مجانية مفتوحة المصدر · MIT</p>
+      </div>
+    </section>
+
+    <!-- ============ ٢) الأسماء (اختياري) ============ -->
+    <section id="screen-setup" class="screen">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">خطوة واحدة</p>
+          <h1>نناديكم إيه؟</h1>
+          <p class="tag">اكتبوا أسمائكم أو أسماء الدلع، وهتفضل محفوظة على الموبايل ده بس.</p>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label for="name-1">الاسم الأول</label>
+            <input id="name-1" type="text" maxlength="14" autocomplete="off" placeholder="حبيبي" />
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label for="name-2">الاسم التاني</label>
+            <input id="name-2" type="text" maxlength="14" autocomplete="off" placeholder="حبيبتي" />
+          </div>
+        </div>
+        <button class="btn primary" id="setup-go">تمام، يلا بينا</button>
+        <button class="btn ghost" id="setup-skip">سيبها زي ما هي</button>
+      </div>
+    </section>
+
+    <!-- ============ ٣) الرئيسية ============ -->
+    <section id="screen-home" class="screen">
+      <div class="home-head">
+        <div>
+          <p class="eyebrow" style="margin-bottom:2px">الليلة</p>
+          <div class="names" id="home-names">حبيبي وحبيبتي</div>
+        </div>
+        <button class="icon-btn" id="open-settings" aria-label="الإعدادات">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div id="install-bar" class="install-bar" hidden>
+        <span style="flex:1">ثبّت اللعبة على شاشتك تلاقيها زي أي أبليكيشن.</span>
+        <button class="btn small" id="install-yes">تثبيت</button>
+        <button class="btn small ghost" id="install-no">بعدين</button>
+      </div>
+
+      <div class="game-list" id="game-list"></div>
+
+      <p class="foot">
+        حكايتنا · لعبة مجانية مفتوحة المصدر (MIT)<br />
+        مفيش تتبّع، ومفيش سيرفر، وكل حاجة على موبايلك.
+      </p>
+    </section>
+
+    <!-- ============ ٤) اللعبة ============ -->
+    <section id="screen-game" class="screen">
+      <div class="topbar">
+        <div class="row">
+          <button class="icon-btn" id="game-back" aria-label="رجوع">→</button>
+          <h2 id="game-title">لعبة</h2>
+          <button class="icon-btn" id="game-new" aria-label="جولة جديدة" title="جولة جديدة">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.6-6.4"></path>
+              <path d="M21 3v6h-6"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="levels" id="level-bar" role="group" aria-label="مستوى السخونية"></div>
+      </div>
+      <div class="game-body" id="game-body"></div>
+    </section>
+  </div>
+
+  <!-- شاشة تسليم الموبايل بين اللاعبين -->
+  <div class="handoff" id="handoff" role="dialog" aria-modal="true">
+    <div class="muted">الموبايل يتسلّم</div>
+    <div class="big" id="handoff-name">—</div>
+    <div class="muted" id="handoff-note">متخليش حد يبص على الشاشة</div>
+    <button class="btn" id="handoff-go">أنا فلان، يلا</button>
+  </div>
+
+  <!-- إعدادات -->
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h3>الإعدادات</h3>
+        <button class="icon-btn" id="sheet-close" aria-label="قفل">✕</button>
+      </div>
+      <div class="field">
+        <label for="set-name-1">الاسم الأول</label>
+        <input id="set-name-1" type="text" maxlength="14" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="set-name-2">الاسم التاني</label>
+        <input id="set-name-2" type="text" maxlength="14" autocomplete="off" />
+      </div>
+      <div class="row-actions">
+        <button class="btn" id="set-save">حفظ الأسماء</button>
+        <button class="btn ghost" id="set-reset">امسح كل حاجة على الموبايل</button>
+      </div>
+      <p class="about">
+        حكايتنا نسخة مفتوحة المصدر برخصة MIT، مبنية بالكامل من غير سيرفر
+        ومن غير أي خدمة خارجية. الأسماء بس هي اللي بتتحفظ على الموبايل؛
+        اختياراتكم في الألعاب بتتمسح مع آخر نفس.
+      </p>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p style="padding:24px;text-align:center">
+      اللعبة محتاجة JavaScript شغال في المتصفح.
+    </p>
+  </noscript>
+
+  <script src="content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
