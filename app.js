@@ -101,6 +101,26 @@
     toast._t = setTimeout(() => t.classList.remove("on"), 2200);
   }
 
+  /* بعض المحرّكات (كانفس) بتحتاج مقاس حقيقي للعنصر، والشاشة بتكون لسه مخفية
+     وقت الـmount، فبنستنى أول فريم فيه مقاس فعلي بدل ما نقيس صفر. */
+  function whenSized(el, cb) {
+    const tryRun = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 4 && r.height > 4) {
+        cb(r);
+        return true;
+      }
+      return false;
+    };
+    if (tryRun()) return;
+    let tries = 0;
+    const tick = () => {
+      if (tryRun() || ++tries > 90) return;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
   function showScreen(name) {
     $$(".screen").forEach((s) => s.classList.toggle("active", s.id === "screen-" + name));
     window.scrollTo(0, 0);
@@ -1448,29 +1468,50 @@
       timer.start(60);
     }
 
-    /* الكانفس بيتظبط بعد كل رندر: مقاس فعلي × كثافة الشاشة */
+    /* الكانفس بيتظبط بعد كل رندر: مقاس فعلي × كثافة الشاشة.
+       المقاس بيوصل بعد ما الشاشة تظهر، فبنستنى أول فريم بمقاس حقيقي. */
     function mountCanvas() {
       const cv = $("#pad");
       if (!cv) return;
-      const rect = cv.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      cv.width = Math.round(rect.width * dpr);
-      cv.height = Math.round(rect.height * dpr);
-      const ctx = cv.getContext("2d");
-      ctx.scale(dpr, dpr);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
+      let ctx = null;
+      let drawn = false;
       let stroke = COLORS[0];
       let width = 5;
+
+      function sizeTo(rect) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        cv.width = Math.max(1, Math.round(rect.width * dpr));
+        cv.height = Math.max(1, Math.round(rect.height * dpr));
+        ctx = cv.getContext("2d");
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+      }
+
+      whenSized(cv, sizeTo);
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(() => {
+          if (drawn) return; // بعد ما الرسم يبدأ منمسحش لوحته
+          const r = cv.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 3);
+          if (r.width > 4 && Math.abs(r.width * dpr - cv.width) > 4) sizeTo(r);
+        });
+        ro.observe(cv);
+      }
+
       let drawing = false;
       let last = null;
 
       const setColor = (c, w) => {
         stroke = c;
         width = w;
-        ctx.strokeStyle = c;
-        ctx.lineWidth = w;
+        if (ctx) {
+          ctx.strokeStyle = c;
+          ctx.lineWidth = w;
+        }
       };
       setColor(COLORS[0], 5);
 
@@ -1480,6 +1521,8 @@
       };
 
       cv.addEventListener("pointerdown", (e) => {
+        if (!ctx) return; // الكانفس لسه ماخدش مقاسه
+        drawn = true;
         drawing = true;
         last = pos(e);
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1513,7 +1556,8 @@
       const clear = $("#pad-clear");
       if (clear)
         clear.addEventListener("click", () => {
-          ctx.clearRect(0, 0, cv.width, cv.height);
+          if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+          drawn = false;
         });
     }
 
@@ -1927,25 +1971,32 @@
       const cv = $("#scratch-cv");
       const wrap = $("#scratch-wrap");
       if (!cv || !wrap) return;
-      const rect = wrap.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      cv.width = Math.round(rect.width * dpr);
-      cv.height = Math.round(rect.height * dpr);
-      const ctx = cv.getContext("2d");
-      ctx.scale(dpr, dpr);
 
-      const g = ctx.createLinearGradient(0, 0, rect.width, rect.height);
-      g.addColorStop(0, "#d9c3a5");
-      g.addColorStop(0.5, "#c9a97f");
-      g.addColorStop(1, "#e3cfb4");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, rect.width, rect.height);
-      ctx.fillStyle = "rgba(255,255,255,.8)";
-      ctx.textAlign = "center";
-      ctx.font = "bold 16px Cairo, sans-serif";
-      ctx.fillText("افرك بإيدك", rect.width / 2, rect.height / 2 - 6);
-      ctx.font = "13px Cairo, sans-serif";
-      ctx.fillText("وشوف ورا الكارت إيه", rect.width / 2, rect.height / 2 + 18);
+      let ctx = null;
+      let erased = false;
+
+      /* التغطية بتترسم بمقاس فعلي × كثافة الشاشة */
+      function paint(rect) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        cv.width = Math.max(1, Math.round(rect.width * dpr));
+        cv.height = Math.max(1, Math.round(rect.height * dpr));
+        ctx = cv.getContext("2d");
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+
+        const g = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+        g.addColorStop(0, "#d9c3a5");
+        g.addColorStop(0.5, "#c9a97f");
+        g.addColorStop(1, "#e3cfb4");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, rect.width, rect.height);
+        ctx.fillStyle = "rgba(255,255,255,.8)";
+        ctx.textAlign = "center";
+        ctx.font = "bold 16px Cairo, sans-serif";
+        ctx.fillText("افرك بإيدك", rect.width / 2, rect.height / 2 - 6);
+        ctx.font = "13px Cairo, sans-serif";
+        ctx.fillText("وشوف ورا الكارت إيه", rect.width / 2, rect.height / 2 + 18);
+      }
 
       let erasing = false, moves = 0, checked = 0;
       const pos = (e) => {
@@ -1953,12 +2004,15 @@
         return { x: e.clientX - r.left, y: e.clientY - r.top };
       };
       const erase = (p) => {
+        if (!ctx) return;
+        erased = true;
         ctx.globalCompositeOperation = "destination-out";
         ctx.beginPath();
         ctx.arc(p.x, p.y, 28, 0, Math.PI * 2);
         ctx.fill();
       };
       const ratio = () => {
+        if (!ctx) return 0;
         const data = ctx.getImageData(0, 0, cv.width, cv.height).data;
         let clear = 0, total = 0;
         for (let i = 3; i < data.length; i += 4 * 16) {
@@ -1982,6 +2036,18 @@
         erasing = false;
         if (ratio() > 0.3) reveal();
       });
+
+      // المقاس بيوصل بعد ما الشاشة تظهر، فأول تغطية بتحصل وقتها
+      whenSized(wrap, paint);
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(() => {
+          if (erased) return; // محدش يغطي تاني على حاجة اتفركت
+          const r = wrap.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 3);
+          if (r.width > 4 && Math.abs(r.width * dpr - cv.width) > 4) paint(r);
+        });
+        ro.observe(wrap);
+      }
     }
 
     function render() {
@@ -2352,8 +2418,9 @@
     root.innerHTML = "";
     const engine = ENGINES[id](root, level);
     state.game.engine = engine;
-    engine.mount();
+    // الشاشة الأول، وبعدين التركيب: محرّكات الكانفس بتقيس العنصر وقت الـmount
     showScreen("game");
+    engine.mount();
   }
 
   function goHome() {
@@ -2484,10 +2551,25 @@
     refreshInstallBar();
 
     if (!window.__STANDALONE__ && "serviceWorker" in navigator && location.protocol !== "file:") {
+      // لو كان فيه نسخة قديمة شغالة، وأول ما الجديدة تاخد السيطرة نعمل reload مرة واحدة،
+      // فالنسخة الجديدة تظهر على طول من غير ما حد يقفل التطبيق ويفتحه.
+      let hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("sw.js").catch(() => {
-          /* الأوفلاين مش هيشتغل، بس اللعبة شغالة */
-        });
+        navigator.serviceWorker
+          .register("sw.js", { updateViaCache: "none" })
+          .then((reg) => {
+            hadController = hadController || !!navigator.serviceWorker.controller;
+            reg.update().catch(() => {});
+          })
+          .catch(() => {
+            /* الأوفلاين مش هيشتغل، بس اللعبة شغالة */
+          });
       });
     }
   }
