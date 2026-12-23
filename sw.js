@@ -7,7 +7,7 @@
    اللعبة هتشتغل عادي بس من غير أوفلاين.
    ========================================================================== */
 
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = "hekayetna-" + VERSION;
 const BASE = new URL("./", self.location).href;
 

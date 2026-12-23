@@ -1,7 +1,7 @@
 {
   "name": "حكايتنا — لعبة الاتنين على موبايل واحد",
   "short_name": "حكايتنا",
-  "description": "١٨ لعبة للمتجوزين على موبايل واحد، بثلاث مستويات. تشتغل أوفلاين، ومفيش أي حاجة بتطلع من موبايلك.",
+  "description": "٢٩ لعبة للمتجوزين على موبايل واحد، بثلاث مستويات. تشتغل أوفلاين، ومفيش أي حاجة بتطلع من موبايلك.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
@@ -10,10 +10,28 @@
   "orientation": "portrait",
   "background_color": "#fbf3e9",
   "theme_color": "#14453f",
-  "categories": ["games", "lifestyle"],
+  "categories": [
+    "games",
+    "lifestyle"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

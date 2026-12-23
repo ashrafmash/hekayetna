@@ -1649,6 +1649,617 @@
     });
   }
 
+
+  /* ===== ١٩) سلم وثعبان ===== */
+  function boardEngine(root, level) {
+    const B = C.board;
+    const taskDeck = deck("board:" + level, B.deck[level]);
+    const N = B.size;
+    const ROWS = [
+      [25, 26, 27, 28, 29, 30],
+      [24, 23, 22, 21, 20, 19],
+      [13, 14, 15, 16, 17, 18],
+      [12, 11, 10, 9, 8, 7],
+      [1, 2, 3, 4, 5, 6],
+    ];
+    let pos = [0, 0], turn = 0, phase = "roll", die = null, task = null, winner = null;
+
+    function reset() {
+      pos = [0, 0]; turn = 0; phase = "roll"; die = null; task = null; winner = null;
+      render();
+    }
+
+    function roll() {
+      if (phase !== "roll") return;
+      die = 1 + Math.floor(Math.random() * 6);
+      let target = pos[turn] + die;
+      if (target > N) target = N - (target - N);
+      if (B.ladders[target]) target = B.ladders[target];
+      else if (B.snakes[target]) target = B.snakes[target];
+      pos[turn] = target;
+      vibrate(25);
+      if (target === N) {
+        winner = turn;
+        phase = "win";
+        render();
+        return;
+      }
+      if (B.tasks.indexOf(target) !== -1) {
+        task = taskDeck.draw();
+        phase = "task";
+      } else {
+        turn = 1 - turn;
+      }
+      render();
+    }
+
+    function nextTurn() {
+      task = null;
+      phase = "roll";
+      turn = 1 - turn;
+      render();
+    }
+
+    function cellHtml(n) {
+      const isL = !!B.ladders[n];
+      const isS = !!B.snakes[n];
+      const isT = B.tasks.indexOf(n) !== -1;
+      const cls = isL ? "ladder" : isS ? "snake" : isT ? "task" : "";
+      const ic = isL ? "🪜" : isS ? "🐍" : isT ? "🎯" : "";
+      const toks = [0, 1].map((i) => (pos[i] === n ? '<span class="tok p' + (i + 1) + '"></span>' : "")).join("");
+      return '<div class="cell ' + cls + '"><span class="ic">' + ic + "</span><span>" + n + '</span><div class="toks">' + toks + "</div></div>";
+    }
+
+    function render() {
+      const counters = [0, 1]
+        .map((i) => '<span class="badge ' + (turn === i && phase === "roll" ? "hot" : "") + '">' + esc(p(i)) + ": " + pos[i] + "</span>")
+        .join(" ");
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="turn-line">${phase === "win" ? "خلصت" : "دور " + esc(p(turn))}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${counters}</div>
+          ${
+            phase === "roll"
+              ? `<p class="muted" style="margin-bottom:12px">ارمِ الزهر. لو وقفت على 🪜 اطلع، ولو على 🐍 انزل، ولو على 🎯 خد مهمة.</p>
+                 <button class="btn primary" id="roll">${die ? "ارمِ تاني (طاحت " + die + ")" : "ارمِ الزهر"}</button>`
+              : ""
+          }
+          ${
+            phase === "task"
+              ? `<div class="result-head"><span aria-hidden="true">🎯</span>مهمة</div>
+                 <p class="idea">${esc(task)}</p>
+                 <button class="btn primary" id="done" style="margin-top:14px">عملناها، الدور على ${esc(p(1 - turn))}</button>`
+              : ""
+          }
+          ${
+            phase === "win"
+              ? `<div class="result-head"><span aria-hidden="true">🏆</span>${esc(p(winner))} كسب!</div>
+                 <p class="muted">وصل ${N} الأول. الخسران عليه مهمة يختارها الكسبان 😄</p>
+                 <button class="btn primary" id="again" style="margin-top:14px">جولة جديدة</button>`
+              : ""
+          }
+        </div>
+        <div class="card">
+          <div class="board">${ROWS.map((row) => row.map(cellHtml).join("")).join("")}</div>
+        </div>
+        <button class="btn ghost" id="home">رجوع للألعاب</button>
+      `;
+
+      const r = $("#roll"), d = $("#done"), a = $("#again");
+      if (r) r.addEventListener("click", roll);
+      if (d) d.addEventListener("click", nextTurn);
+      if (a) a.addEventListener("click", reset);
+      $("#home").addEventListener("click", () => goHome());
+    }
+
+    return { mount: reset, restart: reset, unmount() {} };
+  }
+
+  /* ===== ٢٠) كاتش مي ===== */
+  function chaseEngine(root, level) {
+    const steps = C.chase.steps[level];
+    const taskDeck = deck("chase:" + level, C.chase.deck[level]);
+    let runner = 0, path = [], taps = [], phase = "hide", outcome = null, task = null;
+    const CELLS = 16;
+    const adj = (a, b) =>
+      Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) + Math.abs((a % 4) - (b % 4)) === 1;
+
+    function reset() {
+      path = []; taps = []; phase = "hide"; outcome = null; task = null;
+      render();
+    }
+
+    function pick(i) {
+      if (path.length === 0) {
+        path.push(i);
+      } else {
+        const last = path[path.length - 1];
+        if (!adj(last, i)) return toast("لازم خانة جنب اللي قبلها");
+        if (path.indexOf(i) !== -1) return toast("الخانة دي مستخدمة");
+        path.push(i);
+      }
+      render();
+    }
+
+    function startSeek() {
+      if (path.length !== steps) return toast("لازم " + steps + " خطوات");
+      phase = "seek";
+      render();
+      handoff(p(1 - runner), "امشي على مسار " + p(runner) + " من الذاكرة", () => render());
+    }
+
+    function tapSeek(i) {
+      if (phase !== "seek") return;
+      if (i === path[taps.length]) {
+        taps.push(i);
+        if (taps.length === steps) {
+          outcome = "caught";
+          task = taskDeck.draw();
+          phase = "result";
+          beep(2);
+        }
+      } else {
+        outcome = "escaped";
+        task = taskDeck.draw();
+        phase = "result";
+      }
+      render();
+    }
+
+    function nextRound() {
+      runner = 1 - runner;
+      reset();
+    }
+
+    function render() {
+      const grid = [];
+      for (let i = 0; i < CELLS; i++) {
+        let cls = "";
+        let label = "";
+        if (phase === "hide") {
+          const at = path.indexOf(i);
+          if (at !== -1) {
+            cls = "on";
+            label = String(at + 1);
+          }
+        } else if (phase === "seek") {
+          const at = taps.indexOf(i);
+          if (at !== -1) {
+            cls = "hit";
+            label = "✓";
+          }
+        } else if (phase === "result") {
+          const at = path.indexOf(i);
+          if (at !== -1) {
+            cls = "hit";
+            label = String(at + 1);
+          }
+          if (outcome === "escaped" && i === path[taps.length]) {
+            cls = "miss";
+            label = "!";
+          }
+        }
+        grid.push('<button class="' + cls + '" data-i="' + i + '">' + label + "</button>");
+      }
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="turn-line">${
+            phase === "hide"
+              ? "دور " + esc(p(runner)) + " · يخبّي المسار"
+              : phase === "seek"
+              ? "دور " + esc(p(1 - runner)) + " · يمشي وراه"
+              : "النتيجة"
+          }</div>
+          <div class="prompt">${
+            phase === "hide"
+              ? "اختار مسار من " + steps + " خطوات"
+              : phase === "seek"
+              ? "امشي على مسار " + esc(p(runner)) + " من الذاكرة"
+              : outcome === "caught"
+              ? "مسكها! 🎉"
+              : "هرب! 🏃"
+          }</div>
+          <p class="muted" style="margin-bottom:14px">${
+            phase === "hide"
+              ? "دوس على خانة، وبعدها كل خطوة لازم تكون في خانة جنبها. متخليش حد يبص."
+              : phase === "seek"
+              ? "لو غلطت في أي خطوة، المسار بيهرب. ركّز."
+              : outcome === "caught"
+              ? esc(p(1 - runner)) + " عرف يمشي وراه بالظبط."
+              : esc(p(runner)) + " عرف يهرب لأن الخطوة كانت غلط."
+          }</p>
+          <div class="grid4" id="grid4">${grid.join("")}</div>
+          ${phase === "hide" ? '<button class="btn primary" id="go" style="margin-top:14px" ' + (path.length === steps ? "" : "disabled") + ">خلصت، سلّم الموبايل</button>" : ""}
+        </div>
+        ${
+          phase === "result"
+            ? `<div class="card">
+                 <div class="result-head"><span aria-hidden="true">${outcome === "caught" ? "🎁" : "😅"}</span>الكارت</div>
+                 <p class="idea">${esc(task)}</p>
+               </div>
+               <button class="btn primary" id="next">الدور على ${esc(p(1 - runner))}</button>`
+            : ""
+        }
+        <button class="btn ghost" id="home">رجوع للألعاب</button>
+      `;
+
+      $$("#grid4 button").forEach((b) =>
+        b.addEventListener("click", () => {
+          const i = +b.dataset.i;
+          if (phase === "hide") pick(i);
+          else if (phase === "seek") tapSeek(i);
+        })
+      );
+      const go = $("#go"), nx = $("#next");
+      if (go) go.addEventListener("click", startSeek);
+      if (nx) nx.addEventListener("click", nextRound);
+      $("#home").addEventListener("click", () => goHome());
+    }
+
+    return { mount: reset, restart: reset, unmount() {} };
+  }
+
+  /* ===== ٢١) خدش واكسب ===== */
+  function scratchEngine(root, level) {
+    const cards = deck("scratch:" + level, C.scratch[level]);
+    let card = null, revealed = false;
+
+    function next() {
+      card = cards.draw();
+      revealed = false;
+      render();
+    }
+
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      const cv = $("#scratch-cv");
+      if (cv) cv.style.transition = "opacity .35s ease";
+      if (cv) cv.style.opacity = "0";
+      beep(2);
+      setTimeout(render, 320);
+    }
+
+    /* لوحة الفرك: تتغطى على الكارت، وتتشال بإيد اللاعب */
+    function mountScratch() {
+      const cv = $("#scratch-cv");
+      const wrap = $("#scratch-wrap");
+      if (!cv || !wrap) return;
+      const rect = wrap.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      cv.width = Math.round(rect.width * dpr);
+      cv.height = Math.round(rect.height * dpr);
+      const ctx = cv.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const g = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+      g.addColorStop(0, "#d9c3a5");
+      g.addColorStop(0.5, "#c9a97f");
+      g.addColorStop(1, "#e3cfb4");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, rect.width, rect.height);
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.textAlign = "center";
+      ctx.font = "bold 16px Cairo, sans-serif";
+      ctx.fillText("افرك بإيدك", rect.width / 2, rect.height / 2 - 6);
+      ctx.font = "13px Cairo, sans-serif";
+      ctx.fillText("وشوف ورا الكارت إيه", rect.width / 2, rect.height / 2 + 18);
+
+      let erasing = false, moves = 0, checked = 0;
+      const pos = (e) => {
+        const r = cv.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      };
+      const erase = (p) => {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 28, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      const ratio = () => {
+        const data = ctx.getImageData(0, 0, cv.width, cv.height).data;
+        let clear = 0, total = 0;
+        for (let i = 3; i < data.length; i += 4 * 16) {
+          total++;
+          if (data[i] < 100) clear++;
+        }
+        return total ? clear / total : 0;
+      };
+
+      cv.addEventListener("pointerdown", (e) => {
+        erasing = true;
+        try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+        erase(pos(e));
+      });
+      cv.addEventListener("pointermove", (e) => {
+        if (!erasing) return;
+        erase(pos(e));
+        if (++moves % 10 === 0 && ++checked > 2 && ratio() > 0.42) reveal();
+      });
+      cv.addEventListener("pointerup", () => {
+        erasing = false;
+        if (ratio() > 0.3) reveal();
+      });
+    }
+
+    function render() {
+      const isPrize = card.kind === "prize";
+      root.innerHTML = `
+        <div class="card">
+          <div class="muted" style="margin-bottom:10px">افرك الكارت بإيدك</div>
+          <div class="scratch-wrap" id="scratch-wrap">
+            <div class="scratch-under">
+              <span class="badge ${isPrize ? "ok" : "hot"}">${isPrize ? "جايزة" : "مهمة"}</span>
+              <div class="big">${esc(card.text)}</div>
+            </div>
+            ${revealed ? "" : '<canvas class="scratch-cv" id="scratch-cv"></canvas>'}
+          </div>
+        </div>
+        ${revealed ? '<button class="btn primary" id="next">كارت تاني</button>' : '<p class="muted center" style="font-size:13px">لحد ما تفرك نص الكارت، الكارت مش هيتكشف</p>'}
+        <button class="btn ghost" id="home">رجوع للألعاب</button>
+      `;
+      if (!revealed) mountScratch();
+      const nx = $("#next");
+      if (nx) nx.addEventListener("click", next);
+      $("#home").addEventListener("click", () => goHome());
+    }
+
+    return { mount: next, restart: next, unmount() {} };
+  }
+
+  /* ===== ٢٢) كروت متدرجة ===== */
+  function ladderEngine(root, level) {
+    const steps = C.ladder[level];
+    let i = 0, done = false;
+
+    function reset() {
+      i = 0;
+      done = false;
+      render();
+    }
+
+    function next() {
+      if (i < steps.length - 1) {
+        i++;
+        render();
+      } else {
+        done = true;
+        render();
+      }
+    }
+
+    function render() {
+      if (done) {
+        root.innerHTML = `
+          <div class="card">
+            <div class="result-head"><span aria-hidden="true">🎉</span>خلصتوا السلم</div>
+            <p class="muted">وصلتوا لآخر خطوة. الباقي بينكم.</p>
+          </div>
+          <button class="btn primary" id="again">من الأول</button>
+          <button class="btn ghost" id="home">رجوع للألعاب</button>
+        `;
+        $("#again").addEventListener("click", reset);
+        $("#home").addEventListener("click", () => goHome());
+        return;
+      }
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="muted" style="margin-bottom:6px">خطوة ${i + 1} من ${steps.length}</div>
+          <div class="prompt">${esc(steps[i])}</div>
+          ${
+            i > 0
+              ? `<div class="muted" style="margin:14px 0 6px">اللي عدّيتوا عليه</div>
+          <div class="match-list">
+            ${steps
+              .slice(0, i)
+              .map((s) => `<div class="match"><span aria-hidden="true">✓</span><span>${esc(s)}</span></div>`)
+              .join("")}
+          </div>`
+              : ""
+          }
+        </div>
+        <button class="btn primary" id="next">كمّل للخطوة اللي بعدها</button>
+        <button class="btn ghost" id="stop">وقفنا هنا</button>
+      `;
+      $("#next").addEventListener("click", next);
+      $("#stop").addEventListener("click", () => {
+        done = true;
+        render();
+      });
+    }
+
+    return { mount: reset, restart: reset, unmount() {} };
+  }
+
+  /* ===== محرّك مشترك: كروت (بوس / حب / رغبة / أوضاع) ===== */
+  function cardEngine(root, level, cfg) {
+    const items = deck(cfg.key + ":" + level, cfg.items[level]);
+    let item = null, n = 0;
+
+    function next() {
+      item = items.draw();
+      n++;
+      render();
+    }
+
+    function render() {
+      root.innerHTML = `
+        <div class="card">
+          <div class="muted" style="margin-bottom:6px">${esc(cfg.label)} · كارت ${n}</div>
+          <div class="prompt">${esc(item)}</div>
+          ${cfg.note ? `<p class="muted">${esc(cfg.note)}</p>` : ""}
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="done">عملناها</button>
+          <button class="btn ghost" id="next">كارت تاني</button>
+        </div>
+        <button class="btn ghost" id="home">رجوع للألعاب</button>
+      `;
+      $("#done").addEventListener("click", next);
+      $("#next").addEventListener("click", next);
+      $("#home").addEventListener("click", () => goHome());
+    }
+
+    return { mount: next, restart: next, unmount() {} };
+  }
+
+  /* ===== ٢٧) بوس وترقية ===== */
+  function bousEngine(root, level) {
+    const kisses = deck("bous:k:" + level, C.kiss[level]);
+    const upgrades = deck("bous:u:" + level, C.bous.upgrade[level]);
+    let turn = 0, count = [0, 0], phase = "roll", die = null, card = null;
+
+    function reset() {
+      turn = 0; count = [0, 0]; phase = "roll"; die = null; card = null;
+      render();
+    }
+
+    function roll() {
+      die = 1 + Math.floor(Math.random() * 6);
+      turn = die % 2 === 1 ? 0 : 1; // فردي = اللاعب الأول، زوجي = التاني
+      card = kisses.draw();
+      phase = "card";
+      vibrate(25);
+      render();
+    }
+
+    function done() {
+      count[turn]++;
+      if (count[turn] >= 6) {
+        card = upgrades.draw();
+        phase = "upgrade";
+      } else {
+        phase = "roll";
+      }
+      render();
+    }
+
+    function upgradeDone() {
+      count[turn] = 0;
+      phase = "roll";
+      card = null;
+      render();
+    }
+
+    function render() {
+      const counters = [0, 1]
+        .map(
+          (i) =>
+            '<span class="badge ' + (turn === i && phase !== "roll" ? "hot" : "") + '">' +
+            esc(p(i)) + ": " + count[i] + " / 6</span>"
+        )
+        .join(" ");
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="turn-line">${phase === "roll" ? "ملك وكتابة" : phase === "upgrade" ? "ترقية!" : "كارت بوس لـ " + esc(p(turn))}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${counters}</div>
+          ${
+            phase === "roll"
+              ? `<p class="muted" style="margin-bottom:12px">${esc(p(0))} فردي و${esc(p(1))} زوجي. ارمِ الزهر: اللي يطلع على نوعه هو اللي يكسب الكارت.</p>
+                 <button class="btn primary" id="roll">${die ? "ارمِ تاني (طاحت " + die + ")" : "ارمِ الزهر"}</button>`
+              : ""
+          }
+          ${
+            phase === "card"
+              ? `<div class="prompt">${esc(card)}</div>
+                 <button class="btn primary" id="done" style="margin-top:12px">عملناها</button>`
+              : ""
+          }
+          ${
+            phase === "upgrade"
+              ? `<div class="prompt">${esc(card)}</div>
+                 <p class="muted">جمعت ٦ كروت بوس، فبقى لك كارت ترقية. بعد ما تعملوه، العداد يرجع صفر.</p>
+                 <button class="btn primary" id="up" style="margin-top:12px">عملناها</button>`
+              : ""
+          }
+        </div>
+        <button class="btn ghost" id="home">رجوع للألعاب</button>
+      `;
+      const r = $("#roll"), d = $("#done"), u = $("#up");
+      if (r) r.addEventListener("click", roll);
+      if (d) d.addEventListener("click", done);
+      if (u) u.addEventListener("click", upgradeDone);
+      $("#home").addEventListener("click", () => goHome());
+    }
+
+    return { mount: reset, restart: reset, unmount() {} };
+  }
+
+  /* ===== ٢٨) شوق ولا شقاوة ===== */
+  function longingEngine(root, level) {
+    const cards = deck("longing:" + level, C.longing[level]);
+    let item = null, choice = null;
+
+    function next() {
+      item = cards.draw();
+      choice = null;
+      render();
+    }
+
+    function render() {
+      root.innerHTML = `
+        <div class="card">
+          <div class="muted" style="margin-bottom:10px">اختار انت</div>
+          ${
+            choice
+              ? `<div class="prompt">${esc(choice === "s" ? item.s : item.m)}</div>
+                 <p class="muted">${choice === "s" ? "الحنية" : "الشقاوة"} — اعملها وبعدين اسحب كارت تاني.</p>`
+              : `<div class="btn-row" style="margin-top:6px">
+                   <button class="btn primary" id="s">شوق 🌙</button>
+                   <button class="btn" id="m">شقاوة 😈</button>
+                 </div>
+                 <p class="muted center" style="margin-top:14px;font-size:13px">مفيش اختيار غلط — اللي على مزاجك</p>`
+          }
+        </div>
+        ${choice ? '<button class="btn primary" id="next">كارت تاني</button>' : ""}
+        <button class="btn ghost" id="home">رجوع للألعاب</button>
+      `;
+      const s = $("#s"), m = $("#m"), nx = $("#next");
+      if (s) s.addEventListener("click", () => { choice = "s"; render(); });
+      if (m) m.addEventListener("click", () => { choice = "m"; render(); });
+      if (nx) nx.addEventListener("click", next);
+      $("#home").addEventListener("click", () => goHome());
+    }
+
+    return { mount: next, restart: next, unmount() {} };
+  }
+
+  /* ===== ٢٥) تحدّي وسؤال ===== */
+  function duelEngine(root, level) {
+    const cards = deck("duel:" + level, C.duel[level]);
+    let turn = 0, item = null;
+
+    function next() {
+      item = cards.draw();
+      render();
+    }
+
+    function render() {
+      root.innerHTML = `
+        <div class="card">
+          <div class="turn-line">دور ${esc(p(turn))}</div>
+          <div class="result-head"><span aria-hidden="true">💪</span>التحدّي</div>
+          <p class="idea" style="margin-bottom:16px">${esc(item.c)}</p>
+          <div class="result-head"><span aria-hidden="true">❓</span>السؤال</div>
+          <p class="idea">${esc(item.q)}</p>
+        </div>
+        <button class="btn primary" id="next">خلصنا، الدور على ${esc(p(1 - turn))}</button>
+        <button class="btn ghost" id="home">رجوع للألعاب</button>
+      `;
+      $("#next").addEventListener("click", () => {
+        turn = 1 - turn;
+        next();
+      });
+      $("#home").addEventListener("click", () => goHome());
+    }
+
+    return { mount: next, restart: next, unmount() {} };
+  }
+
   const ENGINES = {
     wave: waveEngine,
     surprise: surpriseEngine,
@@ -1665,15 +2276,32 @@
     charades: charadesEngine,
     draw: drawEngine,
     name3: name3Engine,
+    board: boardEngine,
+    chase: chaseEngine,
     story: storyEngine,
     twenty: twentyEngine,
     silent: silentEngine,
+    scratch: scratchEngine,
+    ladder: ladderEngine,
+    kiss: (root, level) => cardEngine(root, level, { key: "kiss", items: C.kiss, label: "كارت بوس" }),
+    love: (root, level) => cardEngine(root, level, { key: "love", items: C.lovedesire.love, label: "كارت حب" }),
+    desire: (root, level) => cardEngine(root, level, { key: "desire", items: C.lovedesire.desire, label: "كارت رغبة" }),
+    positions: (root, level) =>
+      cardEngine(root, level, {
+        key: "pos",
+        items: C.positions,
+        label: "وضع",
+        note: "خدوا الوضع ده ٣٠ ثانية على الأقل قبل الكارت اللي بعده.",
+      }),
+    bous: bousEngine,
+    longing: longingEngine,
+    duel: duelEngine,
   };
 
   /* ---------------------------------------------------------------------------
      التنقل بين الشاشات والألعاب
      ------------------------------------------------------------------------ */
-  const GROUP_LABELS = { "قرب": "ألعاب القرب", "كلام": "كلام واختيارات", "لعب": "ألعاب ومسابقات" };
+  const GROUP_LABELS = { "قرب": "ألعاب القرب", "كلام": "كلام واختيارات", "لعب": "ألعاب ومسابقات", "كروت": "كروت الليلة" };
 
   function renderHome() {
     $("#home-names").textContent = p(0) + " و" + p(1);
@@ -1683,7 +2311,7 @@
     C.games.forEach((g) => {
       if (g.group !== lastGroup) {
         lastGroup = g.group;
-        html += `<div class="group-title">${esc(GROUP_LABELS[g.group] || g.group)}</div>`;
+        html += `<div class="group-title" id="grp-${g.group}">${esc(GROUP_LABELS[g.group] || g.group)}</div>`;
       }
       html += `
         <button class="game-card" data-id="${g.id}">
@@ -1697,6 +2325,21 @@
     });
     list.innerHTML = html;
     $$(".game-card").forEach((b) => b.addEventListener("click", () => startGame(b.dataset.id, state.settings.level)));
+
+    // شرائط سريعة تنقّل لبداية كل مجموعة
+    const groups = [];
+    C.games.forEach((g) => {
+      if (groups.indexOf(g.group) === -1) groups.push(g.group);
+    });
+    $("#group-chips").innerHTML = groups
+      .map((g) => `<button data-g="${g}">${esc(GROUP_LABELS[g] || g)}</button>`)
+      .join("");
+    $$("#group-chips button").forEach((b) =>
+      b.addEventListener("click", () => {
+        const el = document.getElementById("grp-" + b.dataset.g);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      })
+    );
   }
 
   function startGame(id, level) {
@@ -1792,6 +2435,11 @@
      ------------------------------------------------------------------------ */
   function refreshInstallBar() {
     const bar = $("#install-bar");
+    if (!bar) return;
+    if (window.__STANDALONE__) {
+      bar.hidden = true;
+      return;
+    }
     bar.hidden = !(state.installEvent && !state.settings.installDismissed);
   }
 
@@ -1835,7 +2483,7 @@
     }
     refreshInstallBar();
 
-    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    if (!window.__STANDALONE__ && "serviceWorker" in navigator && location.protocol !== "file:") {
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("sw.js").catch(() => {
           /* الأوفلاين مش هيشتغل، بس اللعبة شغالة */
